@@ -12,7 +12,7 @@ const char* const factoryCategories[kNumFactoryCategories] = {
 
 // 5 categories × 34 + 10 × 33 = 500
 static int categoryStart (int c) { return c < 5 ? c * 34 : 170 + (c - 5) * 33; }
-static int categorySize (int c) { return c < 5 ? 34 : 33; }
+[[maybe_unused]] static int categorySize (int c) { return c < 5 ? 34 : 33; }
 
 int factoryCategoryOf (int index) noexcept
 {
@@ -652,7 +652,6 @@ Preset makeFactoryPreset (int index)
     g.p.category = factoryCategories[cat];
     g.p.author = "VOXERA Factory";
     g.p.tags = "factory";
-    (void) categorySize;
     return g.p;
 }
 } // namespace vox

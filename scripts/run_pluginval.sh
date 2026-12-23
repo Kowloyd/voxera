@@ -15,7 +15,11 @@ case "$(uname -s)" in
 esac
 
 curl -sSL -o "$TOOLS/pv.zip" "https://github.com/Tracktion/pluginval/releases/latest/download/$ZIP"
-unzip -q "$TOOLS/pv.zip" -d "$TOOLS"
+if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$TOOLS/pv.zip" -d "$TOOLS"
+else # Windows Git Bash has no unzip
+    powershell -NoProfile -Command "Expand-Archive -Force -Path '$(cygpath -w "$TOOLS/pv.zip")' -DestinationPath '$(cygpath -w "$TOOLS")'"
+fi
 chmod +x "$BIN" 2>/dev/null || true
 
 RUN=("$BIN" --strictness-level "$LEVEL" --validate-in-process --timeout-ms 600000)
