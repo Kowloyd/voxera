@@ -1,14 +1,39 @@
 name: build
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform to build"
+        type: choice
+        options: [all, windows, macos, linux]
+        default: all
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          P="${{ github.event.inputs.platform || 'all' }}"
+          W='{"os":"windows-latest","name":"windows"}'
+          M='{"os":"macos-14","name":"macos-universal"}'
+          L='{"os":"ubuntu-22.04","name":"linux"}'
+          case "$P" in
+            windows) J="[$W]" ;;
+            macos)   J="[$M]" ;;
+            linux)   J="[$L]" ;;
+            *)       J="[$W,$M,$L]" ;;
+          esac
+          echo "matrix={\"include\":$J}" >> "$GITHUB_OUTPUT"
   build:
+    needs: setup
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, name: windows }
-          - { os: macos-14,       name: macos-universal }
-          - { os: ubuntu-22.04,   name: linux }
+      matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
