@@ -1,18 +1,53 @@
 # VOXERA – Hybrid Vocal Synthesizer
 
-Nezavisan, originalan VST3 / AU / Standalone instrument (C++17, JUCE 8, CMake). Inspirisan opštim konceptom
-hibridnih vokalnih sintisajzera; nikakav kod, semplovi, preseti ni grafika drugih proizvoda nisu korišćeni.
+Nezavisan, originalan VST3 / AU / Standalone instrument (C++17, JUCE 8, CMake) za macOS, Windows i Linux.
+Inspirisan opštim konceptom hibridnih vokalnih sintisajzera; nikakav kod, semplovi, preseti ni grafika
+drugih proizvoda nisu korišćeni.
+
+![VOXERA – Main](docs/images/voxera_gui_main.png)
+
+| Sources | Modulation | Effects |
+|---|---|---|
+| ![](docs/images/voxera_gui_sources.png) | ![](docs/images/voxera_gui_modulation.png) | ![](docs/images/voxera_gui_effects.png) |
+| **Sequencer** | **Presets** | |
+| ![](docs/images/voxera_gui_sequencer.png) | ![](docs/images/voxera_gui_presets.png) | |
+
+Uputstvo: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · Izmjene: [CHANGELOG.md](CHANGELOG.md)
 
 ## Gradnja
 
-| Platforma | Komanda |
-|---|---|
-| macOS (Universal arm64 + x86_64: AU, VST3, Standalone) | `scripts/build_macos.sh` |
-| Windows 10/11 x64 (VST3, Standalone) | `scripts\build_windows.bat` |
-| Linux x64 (VST3, Standalone) | `scripts/build_linux.sh` |
+| Platforma | Komanda | Rezultat |
+|---|---|---|
+| macOS 10.13+ (Universal arm64 + x86_64) | `scripts/build_macos.sh` | AU, VST3, Standalone |
+| Windows 10/11 x64 | `scripts\build_windows.bat` | VST3, Standalone |
+| Linux x64 | `scripts/build_linux.sh` | VST3, Standalone |
 
-CMake sam preuzima JUCE 8.0.4 (ili `-DVOXERA_JUCE_PATH=/put/do/JUCE`). GitHub Actions (`.github/workflows/build.yml`)
-gradi sve tri platforme, pušta testove i na macOS-u radi `auval`. Binarne datoteke dolaze kao CI artefakti.
+Potrebno: CMake 3.22+, Xcode (macOS) / Visual Studio 2022 (Windows) / GCC ili Clang (Linux).
+CMake sam preuzima JUCE 8.0.4 (ili `-DVOXERA_JUCE_PATH=/put/do/JUCE`).
+Plug-inovi su u `build/VOXERA_artefacts/Release/`.
+
+## Instaleri
+
+| Platforma | Komanda (posle builda) | Izlaz |
+|---|---|---|
+| macOS | `installer/macos/make_installer.sh` | `dist/VOXERA-<ver>-macOS.pkg` |
+| Windows | `iscc /DAppVersion=1.0.0 installer\windows\voxera.iss` | `dist\VOXERA-<ver>-Windows-x64.exe` |
+| Linux | `installer/linux/make_package.sh` | `dist/VOXERA-<ver>-Linux-x64.tar.gz` |
+
+macOS instaler potpisuje i notarizuje kada su postavljene varijable `DEVELOPER_ID_APP`, `DEVELOPER_ID_INSTALLER`
+i `NOTARY_APPLE_ID` / `NOTARY_TEAM_ID` / `NOTARY_PASSWORD` (Apple Developer nalog). Bez njih pravi nepotpisan
+paket koji radi na vašem Macu (prvo otvaranje: desni klik → Open).
+
+## Validacija i CI
+
+- `ctest` – 24 testa / 639 provjera DSP jezgra (oscilatori, filteri, envelope, formanti, semplovi, MIDI, MPE,
+  modulacija, arp/sekvencer, efekti, preseti, glasnoća svih 500 preseta).
+- `scripts/run_pluginval.sh` – Tracktion pluginval za VST3, a na macOS-u i `auval` + pluginval za AU.
+- `.github/workflows/build.yml` – build + testovi + validacija na Windows / macOS (Universal) / Linux.
+- `.github/workflows/release.yml` – pokreće se samo na tag `v*` (ili ručno): build, validacija, instaleri,
+  opcionalno potpisivanje (GitHub secrets, vidi zaglavlje fajla) i draft GitHub Release sa instalerima.
+
+Izdavanje verzije: `git tag v1.0.0 && git push origin v1.0.0`.
 
 ## Arhitektura
 
@@ -22,35 +57,39 @@ Source/
   DSP/             PolyBLEP oscilatori, ADSR, smoothing, delay linije
   Filters/         TPT SVF (LP12/24/36, HP, BP, Notch, SV morph), ladder, formant banka, vokalni rezonator
   Engines/         AnalogEngine · VocalSampleEngine (multisample, loop xfade, reverse, granular, Formant Lock) · FormantEngine
-  Modulation/      4 LFO-a (8 talasnih oblika, sync, fade, one-shot, stereo faza), mod matrica 16 slotova
-  Effects/         16 efekata + serijsko/paralelno rutiranje, 16 slotova redoslijeda
+  Modulation/      4 LFO-a, mod matrica 16 slotova
+  Effects/         16 efekata + serijsko/paralelno rutiranje
   Arpeggiator/     7 modova, host sync, swing, hold, retrigger
-  Sequencer/       16 koraka: vrijednost, vjerovatnoća, ratchet, swing, smooth, 4 memorije patterna
-  Synth/           Voice (3 endžina, filteri, envelope) · Synth (32 glasa, stealing, mono/legato/unison, MPE)
-  Presets/         JSON format sa verzijom, 500 fabričkih preseta, PresetManager (save/load/rename/delete/
-                   duplicate/import/export/favourite/search/kategorije)
-  SampleManager/   asinhrono učitavanje WAV/AIFF/FLAC (16/24/32f) van audio niti, lock-free objava
-  MIDI/            MIDI Learn, CC mapiranje
-  GUI/             LookAndFeel, kontrole vezane za parametre, stranice Main/Sources/Modulation/Effects/Sequencer/Presets
-Tests/             CoreTests (24 testa, ~640 provjera) + alati (ComputeTrims, ExportFactory, GuiSnapshot)
+  Sequencer/       16 koraka: vrijednost, vjerovatnoća, ratchet, swing, smooth
+  Synth/           Voice (3 endžina) · Synth (32 glasa, stealing, mono/legato/unison, MPE)
+  Presets/         JSON format sa verzijom, 500 fabričkih preseta, PresetManager
+  SampleManager/   asinhrono učitavanje semplova van audio niti, lock-free objava
+  MIDI/            MIDI Learn
+  GUI/             LookAndFeel, kontrole vezane za parametre, 6 stranica
+Tests/             CoreTests + alati (ComputeTrims, ExportFactory, GuiSnapshot)
+installer/         macOS .pkg, Windows Inno Setup, Linux paket
+docs/              uputstvo i slike GUI-ja
 ```
 
-DSP jezgro nema JUCE zavisnost (`voxera_core`) i testira se nezavisno: `ctest`.
+DSP jezgro (`voxera_core`) nema JUCE zavisnost i testira se nezavisno.
 
 ## Podaci korisnika
 
 `<app data>/VOXERA/{User Presets, User Samples, Config}` – instalacije i update ih nikad ne diraju.
-Fabrički preseti se generišu deterministički u kodu, pa se ne mogu prepisati.
+Fabrički preseti se generišu deterministički u kodu (bit-identično na GCC, Clang i MSVC), pa se ne mogu prepisati.
 
-## Status (iskreno)
+## Status
 
-Provjereno: DSP jezgro kompajlira bez upozorenja, svi testovi prolaze (i pod ASan/UBSan); svih 500 preseta
-proizvode čist zvuk u konzistentnoj glasnoći; VST3 se kompajlira i linkuje na Linuxu; GUI je renderovan.
+Provjereno: DSP jezgro i kompletan plugin (VST3 + Standalone) se kompajliraju bez grešaka sa GCC i Clang;
+svi testovi prolaze (i pod ASan/UBSan); 500 preseta proizvode čist zvuk u rasponu −27 do −15 dBFS; GUI je renderovan.
 
-Nije provjereno u ovom okruženju: Windows/macOS build, AU validacija, testovi u Logic/Ableton/Cubase/FL/Reaper
-(CI i ručni testovi u DAW-u su sljedeći korak). Fabrički vokalni semplovi su sintetizovani originalni sadržaj
-(model glasa), a ne snimljeni pjevači – za snimljene glasove učitajte vlastite fajlove u User slotove.
+Prije javnog izdanja treba još: prvi CI build na Windows/macOS, `auval`/pluginval rezultati, preslušavanje i
+testiranje u DAW-ovima (Logic Pro, Ableton Live, Cubase, FL Studio, Reaper) i Apple Developer ID za potpisane
+macOS instalere. Fabrički vokalni semplovi su originalni sintetizovani sadržaj (model glasa); za snimljene
+glasove učitajte vlastite fajlove u korisničke slotove.
 
 ## Licence
 
-VOXERA kod: vaš. JUCE: AGPLv3 ili komercijalna JUCE licenca. Font Inter: SIL OFL 1.1 (`Resources/Fonts/OFL.txt`).
+VOXERA kod: vlasnik repozitorija (dodajte LICENSE po izboru). JUCE: AGPLv3 ili komercijalna JUCE licenca –
+za distribuciju zatvorenog koda potrebna je komercijalna JUCE licenca. Font Inter: SIL OFL 1.1
+(`Resources/Fonts/OFL.txt`).
